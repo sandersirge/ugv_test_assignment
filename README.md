@@ -1,12 +1,12 @@
-# ugv_test_assignment
+# UGV Interface
 
-This is a Vue 3 + TypeScript interface prototype for controlling an Unmanned Ground Vehicle (UGV). It features map integration, engine control, directional movement via keyboard, and waypoint handling.
+A Vue 3 + TypeScript interface prototype for controlling an Unmanned Ground Vehicle (UGV). It features an interactive Leaflet map, engine control, smooth directional movement via keyboard, waypoint management, and animated navigation.
 
 ## Project Setup
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) (v14.18+ recommended)
+- [Node.js](https://nodejs.org/) (v18+ recommended)
 - npm (comes with Node.js)
 
 ### Installation
@@ -38,40 +38,48 @@ npm run build
 
 Visit the given URL in your browser to see the project.
 
-## Documentation
+## Features
 
-### Features
+- **Interactive map** — Leaflet-based map centered on Tallinn with a distinct blue UGV marker and red waypoint pins
+- **Smooth movement** — Keyboard controls with interpolated animation for fluid UGV motion
+- **Engine toggle** — Start/stop engine via the bottom-left button; movement keys are disabled when the engine is off
+- **Waypoint placement** — Long-press anywhere on the map to create a waypoint (works even with engine off)
+- **Drive-to navigation** — UGV rotates to face the target waypoint and smoothly animates to its location
+- **Waypoint management** — Save, rename, delete, and clear waypoints; persisted in localStorage across sessions
+- **Saved waypoint markers** — All saved waypoints are displayed as persistent markers on the map
 
-1. Interactive map with UGV marker
+## Project Structure
 
-2. Keyboard controls for rotation and movement
+```text
+src/
+├── App.vue                        # Root component
+├── main.ts                        # App entry point
+├── style.css                      # Global styles
+├── assets/
+│   ├── arrow.svg                  # UGV marker icon (blue)
+│   └── waypoint.svg               # Waypoint marker icon (red)
+├── components/
+│   ├── UGVMap.vue                 # Main map orchestrator
+│   ├── EngineButton.vue           # Engine toggle button
+│   ├── WaypointPopup.vue          # Drive/Save/Discard popup for new waypoints
+│   ├── SavedWaypointsList.vue     # Saved waypoints sidebar panel
+│   └── WaypointOptionsPopup.vue   # Drive/Rename/Delete popup for saved waypoints
+└── ts/
+    ├── useEngineControl.ts        # Engine state composable
+    ├── useUGVMap.ts               # Map, markers, movement & animation composable
+    └── useWPManager.ts            # Waypoint CRUD & localStorage composable
+```
 
-3. Engine toggle to enable or disable movement
-
-4. Add, name, and delete waypoints
-
-5. Waypoints are saved in local storage.
-
-### Challenges during development
-
-1) Calculating precise UGV movement using heading and geographic distance
-
-2) Implementing the waypoint manipulation and UGV control
-
-3) Enforcing engine control before movement
-
-4) Keeping UGV's marker rotation accurate and responsive on the map
-
-### Usage
+## Usage
 
 The initial location is in the city of Tallinn.
 
-Make sure the engine is started before moving by clicking the button in the upper right corner!
+Start the engine using the button in the bottom-left corner before moving the UGV.
 
-Use arrow keys to control the UGV, which is marked by an arrow inside a circle. Arrow points to the direction of current heading (where the front of the vehicle is pointed). Up and down arrow keys are for forward/reversing movement respectively by approximately 5 meters. During this the front will stay pointed to the same heading. Left and right arrow keys are for turning the UGV left or right by 3 degrees. You can also hold down arrow keys for longer continuous movement.
+Use **arrow keys** to control the UGV (marked by a blue arrow). Up/Down move forward/backward by ~5 meters with smooth animation. Left/Right rotate the heading by 3 degrees. Hold keys for continuous movement.
 
-Long press on the map to add a temporary waypoint. Save or discard it using the popup.
+**Long-press** on the map to place a temporary waypoint. Use the popup to drive to it, save it, or discard it.
 
-Manage saved waypoints in the list on the interface.
+Manage saved waypoints via the panel in the top-right corner — drive to, rename, or delete individual waypoints.
 
-The videos are under the demo directory in project's root. First one showcases all of the key deliverables and the second one briefly shows how after refreshing the page, runtime waypoints will stay.
+The demo videos are in the `demo/` directory.

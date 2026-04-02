@@ -1,7 +1,3 @@
-/*
-For this file I used AI mainly for writing the localStorage code and implementing the methods which mainpulate with waypoints.
-*/
-
 import { ref } from 'vue';
 export interface Waypoint {
     lat: number;

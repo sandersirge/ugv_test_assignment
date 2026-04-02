@@ -1,8 +1,3 @@
-/*
-For this file I used AI mainly for dealing with the usage of leaflet library
-and implementing the longpress and other keyboard events that manipulates with the UGV's location on the map.
-*/
-
 import type { Ref } from 'vue';
 import { ref } from 'vue';
 import L from 'leaflet';
@@ -24,12 +19,16 @@ export interface UGVMap {
     removeLongPressListener: () => void;
     setWaypointMarker: (lat: number, lng: number) => void;
     clearWaypointMarker: () => void;
+    addSavedWaypointMarker: (id: string, lat: number, lng: number) => void;
+    removeSavedWaypointMarker: (id: string) => void;
+    clearAllSavedWaypointMarkers: () => void;
 }
 
 export function useUGVMap(): UGVMap {
     let map: L.Map | null = null;
     let marker: (L.Marker & { setRotationAngle: (angle: number) => void }) | null = null;
     let waypointMarker: L.Marker | null = null;
+    const savedWaypointMarkers = new Map<string, L.Marker>();
 
     const heading = ref(0);
 
@@ -64,23 +63,52 @@ export function useUGVMap(): UGVMap {
         waypointMarker = null;
     };
 
+    let animationInterval: number | null = null;
+
+    const cancelAnimation = () => {
+        if (animationInterval !== null) {
+            clearInterval(animationInterval);
+            animationInterval = null;
+        }
+    };
+
+    const animateTo = (targetLat: number, targetLng: number, steps = 50, stepMs = 30) => {
+        if (!marker || !map) return;
+        cancelAnimation();
+
+        const startPos = marker.getLatLng();
+        const stepLat = (targetLat - startPos.lat) / steps;
+        const stepLng = (targetLng - startPos.lng) / steps;
+        let step = 0;
+
+        animationInterval = window.setInterval(() => {
+            step++;
+            if (step <= steps) {
+                const lat = startPos.lat + stepLat * step;
+                const lng = startPos.lng + stepLng * step;
+                marker!.setLatLng([lat, lng]);
+                map!.setView([lat, lng], map!.getZoom(), { animate: false });
+            } else {
+                cancelAnimation();
+            }
+        }, stepMs);
+    };
+
     const destroy = () => {
+        cancelAnimation();
         map?.remove();
     };
 
     const moveUGV = (forward = true) => {
-        if (!marker) return;
+        if (!marker || !map) return;
         const currentPos = marker.getLatLng();
-        const lat = currentPos.lat;
-        const lng = currentPos.lng;
 
         const meters = forward ? 5 : -5;
         const angleRad = (heading.value * Math.PI) / 180;
-        const { latOffset, lngOffset } = calculateOffsets(lat, meters, angleRad);
-        const newLat = lat + latOffset;
-        const newLng = lng + lngOffset;
-        marker.setLatLng([newLat, newLng]);
-        map?.setView([newLat, newLng], map.getZoom(), { animate: true });
+        const { latOffset, lngOffset } = calculateOffsets(currentPos.lat, meters, angleRad);
+        const newLat = currentPos.lat + latOffset;
+        const newLng = currentPos.lng + lngOffset;
+        animateTo(newLat, newLng, 8, 20);
     };
 
     const handleKeydown = (event: KeyboardEvent) => {
@@ -105,8 +133,18 @@ export function useUGVMap(): UGVMap {
 
     const driveTo = (destination: { lat: number; lng: number }) => {
         if (marker && map) {
-          marker.setLatLng([destination.lat, destination.lng]);
-          map.setView([destination.lat, destination.lng], map.getZoom(), { animate: true });
+            // Calculate bearing from current position to destination
+            const current = marker.getLatLng();
+            const dLng = (destination.lng - current.lng) * Math.PI / 180;
+            const lat1 = current.lat * Math.PI / 180;
+            const lat2 = destination.lat * Math.PI / 180;
+            const y = Math.sin(dLng) * Math.cos(lat2);
+            const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+            const bearing = ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+            heading.value = bearing;
+            marker.setRotationAngle(heading.value);
+
+            animateTo(destination.lat, destination.lng, 60, 25);
         }
     };
 
@@ -207,6 +245,32 @@ export function useUGVMap(): UGVMap {
                 map?.removeLayer(waypointMarker);
                 waypointMarker = null;
             }
+        },
+        addSavedWaypointMarker: (id: string, lat: number, lng: number) => {
+            if (!map) return;
+            if (savedWaypointMarkers.has(id)) {
+                savedWaypointMarkers.get(id)!.setLatLng([lat, lng]);
+                return;
+            }
+            const m = L.marker([lat, lng], {
+                icon: L.icon({
+                    iconUrl: new URL('../assets/waypoint.svg', import.meta.url).href,
+                    iconSize: [25, 41],
+                    iconAnchor: [12, 41],
+                }),
+            }).addTo(map);
+            savedWaypointMarkers.set(id, m);
+        },
+        removeSavedWaypointMarker: (id: string) => {
+            const m = savedWaypointMarkers.get(id);
+            if (m) {
+                map?.removeLayer(m);
+                savedWaypointMarkers.delete(id);
+            }
+        },
+        clearAllSavedWaypointMarkers: () => {
+            savedWaypointMarkers.forEach(m => map?.removeLayer(m));
+            savedWaypointMarkers.clear();
         },
         
     };
