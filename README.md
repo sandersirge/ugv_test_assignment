@@ -2,6 +2,10 @@
 
 A Vue 3 + TypeScript interface prototype for controlling an Unmanned Ground Vehicle (UGV). It features an interactive Leaflet map, engine control, smooth directional movement via keyboard, waypoint management, and animated navigation.
 
+## Live Demo
+
+[https://sandersirge.github.io/ugv_test_assignment/](https://sandersirge.github.io/ugv_test_assignment/)
+
 ## Project Setup
 
 ### Prerequisites
@@ -11,32 +15,41 @@ A Vue 3 + TypeScript interface prototype for controlling an Unmanned Ground Vehi
 
 ### Installation
 
-Clone the repository:
-
 ```bash
 git clone https://github.com/sandersirge/ugv_test_assignment.git
 cd ugv_test_assignment
-```
-
-Install dependencies:
-
-```bash
 npm install
 ```
 
-Compile and Hot-Reload for Development:
+### Development
 
 ```bash
 npm run dev
 ```
 
-Or compile for Production:
+### Production Build
 
 ```bash
 npm run build
 ```
 
-Visit the given URL in your browser to see the project.
+### Testing
+
+```bash
+npm run test          # single run
+npm run test:watch    # watch mode
+```
+
+### Docker
+
+Build and run with Docker:
+
+```bash
+docker build -t ugv-interface .
+docker run -p 8080:80 ugv-interface
+```
+
+Then open [http://localhost:8080](http://localhost:8080) in your browser.
 
 ## Features
 
@@ -64,11 +77,16 @@ src/
 │   ├── WaypointPopup.vue          # Drive/Save/Discard popup for new waypoints
 │   ├── SavedWaypointsList.vue     # Saved waypoints sidebar panel
 │   └── WaypointOptionsPopup.vue   # Drive/Rename/Delete popup for saved waypoints
-└── ts/
-    ├── useEngineControl.ts        # Engine state composable
-    ├── useUGVMap.ts               # Map, markers, movement & animation composable
-    └── useWPManager.ts            # Waypoint CRUD & localStorage composable
+├── ts/
+│   ├── useEngineControl.ts        # Engine state composable
+│   ├── useUGVMap.ts               # Map, markers, movement & animation composable
+│   └── useWPManager.ts            # Waypoint CRUD & localStorage composable
+└── __tests__/                     # Vitest unit tests for composables & components
 ```
+
+## Deployment
+
+The app auto-deploys to GitHub Pages on every push to `main` via the workflow in `.github/workflows/deploy.yml`.
 
 ## Usage
 
