@@ -1,0 +1,5 @@
+# Prettier and ESLint expect LF; keep it on Windows checkouts too.
+* text=auto eol=lf
+*.svg text eol=lf
+*.mp4 binary
+*.png binary

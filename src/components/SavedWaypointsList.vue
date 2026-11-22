@@ -1,20 +1,42 @@
 <template>
-  <div class="saved-waypoints">
-    <h3>Saved Waypoints</h3>
-    <ul>
-      <li v-for="(wp, index) in waypoints" :key="index" @click="$emit('select', index)">
-        📍 {{ wp.name || `WP ${index + 1}` }} — ({{ wp.lat.toFixed(4) }}, {{ wp.lng.toFixed(4) }})
-      </li>
-    </ul>
-    <button @click="$emit('clearAll')">Clear All</button>
+  <div class="saved-waypoints ui" data-ignore-longpress>
+    <button
+      type="button"
+      class="header"
+      :aria-expanded="!collapsed"
+      aria-controls="saved-waypoints-body"
+      @click="collapsed = !collapsed"
+    >
+      <h3>Saved Waypoints ({{ waypoints.length }})</h3>
+      <span class="chevron" aria-hidden="true">{{ collapsed ? '▸' : '▾' }}</span>
+    </button>
+
+    <div v-show="!collapsed" id="saved-waypoints-body" class="body">
+      <p v-if="waypoints.length === 0" class="empty">Long-press the map to add one.</p>
+      <ul v-else>
+        <li v-for="wp in waypoints" :key="wp.id">
+          <button type="button" class="item" @click="$emit('select', wp.id)">
+            📍 {{ wp.name }} — ({{ wp.lat.toFixed(4) }}, {{ wp.lng.toFixed(4) }})
+          </button>
+        </li>
+      </ul>
+      <button v-if="waypoints.length > 0" type="button" class="clear" @click="$emit('clearAll')">
+        Clear All
+      </button>
+    </div>
   </div>
 </template>
 
 <script lang="ts" setup>
+import { ref } from 'vue';
 import type { Waypoint } from '../ts/useWPManager';
 
-defineProps<{ waypoints: Waypoint[] }>();
-defineEmits<{ select: [index: number]; clearAll: [] }>();
+const props = withDefaults(defineProps<{ waypoints: Waypoint[]; startCollapsed?: boolean }>(), {
+  startCollapsed: false,
+});
+defineEmits<{ select: [id: string]; clearAll: [] }>();
+
+const collapsed = ref(props.startCollapsed);
 </script>
 
 <style scoped>
@@ -22,47 +44,78 @@ defineEmits<{ select: [index: number]; clearAll: [] }>();
   position: absolute;
   top: 20px;
   right: 20px;
-  background: rgba(0, 0, 0, 0.75);
-  padding: 20px 24px;
-  color: white;
-  border-radius: 10px;
-  max-height: 500px;
-  min-width: 360px;
-  overflow-y: auto;
-  z-index: 1000;
-  font-size: 18px;
+  width: min(360px, calc(100vw - 80px));
+  max-height: min(500px, calc(100vh - 140px));
   display: flex;
   flex-direction: column;
+  background: rgba(0, 0, 0, 0.75);
+  color: white;
+  border-radius: 10px;
+  z-index: 1000;
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 20px;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.header h3 {
+  font-size: 18px;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0 16px 16px;
+  overflow-y: auto;
+}
+
+.empty {
+  font-size: 14px;
+  opacity: 0.8;
   text-align: center;
 }
 
-.saved-waypoints h3 {
-  margin: 0 0 10px 0;
-  font-size: 20px;
-}
-
-.saved-waypoints ul {
+ul {
   list-style: none;
-  padding: 0;
-  margin: 0;
 }
 
-.saved-waypoints li {
-  margin: 6px 0;
-  cursor: pointer;
+li + li {
+  margin-top: 6px;
+}
+
+.item {
+  width: 100%;
   padding: 8px 10px;
   background: rgba(255, 255, 255, 0.1);
+  border: none;
   border-radius: 6px;
-  transition: background 0.2s;
+  color: inherit;
+  cursor: pointer;
   font-size: 15px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  transition: background 0.2s;
 }
 
-.saved-waypoints li:hover {
+.item:hover,
+.item:focus-visible {
   background: rgba(255, 255, 255, 0.25);
 }
 
-.saved-waypoints button {
+.clear {
+  align-self: center;
   margin-top: 10px;
   padding: 8px 16px;
   cursor: pointer;
@@ -71,5 +124,20 @@ defineEmits<{ select: [index: number]; clearAll: [] }>();
   background: #555;
   color: #fff;
   font-size: 15px;
+}
+
+@media (max-width: 600px) {
+  .saved-waypoints {
+    top: 12px;
+    right: 12px;
+  }
+
+  .header {
+    padding: 10px 14px;
+  }
+
+  .header h3 {
+    font-size: 16px;
+  }
 }
 </style>

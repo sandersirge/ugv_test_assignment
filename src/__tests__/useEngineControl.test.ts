@@ -68,4 +68,22 @@ describe('useEngineControl', () => {
     displayPopup();
     expect(showPopup.value).toBe(true);
   });
+
+  it('should restart the timer when shown again', () => {
+    const { showPopup, displayPopup } = useEngineControl();
+    displayPopup();
+    vi.advanceTimersByTime(1500);
+    displayPopup();
+    vi.advanceTimersByTime(1500);
+    expect(showPopup.value).toBe(true);
+    vi.advanceTimersByTime(500);
+    expect(showPopup.value).toBe(false);
+  });
+
+  it('should hide the notice when the engine starts', () => {
+    const { showPopup, displayPopup, toggleEngine } = useEngineControl();
+    displayPopup();
+    toggleEngine();
+    expect(showPopup.value).toBe(false);
+  });
 });

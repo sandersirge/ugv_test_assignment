@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils';
 import WaypointPopup from '../components/WaypointPopup.vue';
 import type { Waypoint } from '../ts/useWPManager';
 
-const testWaypoint: Waypoint = { lat: 59.437, lng: 24.7536, name: 'Test WP' };
+const testWaypoint: Waypoint = { id: 'wp-1', lat: 59.437, lng: 24.7536, name: 'Test WP' };
 
 describe('WaypointPopup', () => {
   it('should display waypoint coordinates', () => {

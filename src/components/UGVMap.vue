@@ -4,8 +4,10 @@
 
     <EngineButton :started="engineStarted" @toggle="toggleEngine" />
 
-    <div v-if="showPopup" class="popup-overlay">
-      <div class="popup-content">
+    <DrivePad v-if="showDrivePad" @action="onPadAction" />
+
+    <div v-if="showPopup" class="popup-overlay ui" data-ignore-longpress @click="hidePopup">
+      <div class="popup-content" role="alert">
         <p>Please start the engine!</p>
       </div>
     </div>
@@ -19,78 +21,104 @@
     />
 
     <SavedWaypointsList
-      :waypoints="validSavedWaypoints"
+      :waypoints="waypointManager.savedWaypoints.value"
+      :start-collapsed="isNarrowScreen"
       @select="openWaypointOptions"
       @clear-all="onClearAll"
     />
 
     <WaypointOptionsPopup
       v-if="selectedWaypoint"
+      :key="selectedWaypoint.id"
       :waypoint="selectedWaypoint"
       @drive="onDriveToSaved"
       @rename="onRename"
       @delete="onDelete"
-      @cancel="selectedWaypointIndex = null"
+      @cancel="selectedWaypointId = null"
     />
   </div>
 </template>
 
 <script lang="ts" setup>
 import { onMounted, ref, computed, onBeforeUnmount } from 'vue';
+import type L from 'leaflet';
 import { useEngineControl } from '../ts/useEngineControl';
-import { useUGVMap } from '../ts/useUGVMap';
-import { useWaypointManager } from '../ts/useWPManager';
+import { useUGVMap, TURN_DEGREES } from '../ts/useUGVMap';
+import { useWaypointManager, type Waypoint } from '../ts/useWPManager';
 import EngineButton from './EngineButton.vue';
+import DrivePad, { type DriveAction } from './DrivePad.vue';
 import WaypointPopup from './WaypointPopup.vue';
 import SavedWaypointsList from './SavedWaypointsList.vue';
 import WaypointOptionsPopup from './WaypointOptionsPopup.vue';
 
 const mapContainer = ref<HTMLDivElement | null>(null);
-const { engineStarted, showPopup, toggleEngine, displayPopup } = useEngineControl();
+const { engineStarted, showPopup, toggleEngine, displayPopup, hidePopup } = useEngineControl();
 const initialPosition = { lat: 59.437, lng: 24.7536 };
 
 const ugvMap = useUGVMap();
 const waypointManager = useWaypointManager();
 
-const validSavedWaypoints = computed(() =>
-  waypointManager.savedWaypoints.value.filter(
-    (w) => typeof w.lat === 'number' && typeof w.lng === 'number',
-  ),
-);
+// Touch screens and narrow windows get on-screen drive controls and a collapsed list.
+const touchQuery =
+  typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(pointer: coarse), (max-width: 768px)')
+    : null;
+const showDrivePad = ref(touchQuery?.matches ?? false);
+const isNarrowScreen =
+  typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(max-width: 600px)').matches
+    : false;
+const onTouchQueryChange = (e: MediaQueryListEvent) => (showDrivePad.value = e.matches);
 
-const onMapLongPress = (e: L.LeafletMouseEvent) => {
-  waypointManager.addWaypoint(e.latlng.lat, e.latlng.lng);
-  ugvMap.setWaypointMarker(e.latlng.lat, e.latlng.lng);
+/** Every way of moving the UGV goes through here, so the engine rule applies to all of them. */
+const requireEngine = (): boolean => {
+  if (engineStarted.value) return true;
+  displayPopup();
+  return false;
 };
 
-const isControlKey = (event: KeyboardEvent) => {
-  return ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key);
+const onMapLongPress = (latlng: L.LatLng) => {
+  waypointManager.addWaypoint(latlng.lat, latlng.lng);
+  ugvMap.setWaypointMarker(latlng.lat, latlng.lng);
 };
+
+const isControlKey = (event: KeyboardEvent) =>
+  ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key);
+
+/** Keys typed into a text field (e.g. renaming a waypoint) must not steer the UGV. */
+const isTypingTarget = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
 const handleKeydown = (event: KeyboardEvent) => {
-  if (!engineStarted.value && isControlKey(event)) {
-    displayPopup();
-    return;
-  }
-  if (engineStarted.value) ugvMap.handleKeydown(event);
+  if (!isControlKey(event) || isTypingTarget(event.target)) return;
+  event.preventDefault();
+  if (!requireEngine()) return;
+  ugvMap.handleKeydown(event);
+};
+
+const onPadAction = (action: DriveAction) => {
+  if (!requireEngine()) return;
+  if (action === 'forward') ugvMap.moveUGV(true);
+  else if (action === 'back') ugvMap.moveUGV(false);
+  else ugvMap.turn(action === 'left' ? -TURN_DEGREES : TURN_DEGREES);
 };
 
 const onDrive = () => {
   const destination = waypointManager.driveToWaypoint();
-  if (destination) {
-    ugvMap.driveTo(destination);
-    ugvMap.clearWaypointMarker();
-    waypointManager.discardWaypoint();
-  }
+  if (!destination || !requireEngine()) return;
+  ugvMap.driveTo(destination);
+  ugvMap.clearWaypointMarker();
+  waypointManager.discardWaypoint();
 };
 
+const addSavedMarker = (wp: Waypoint) =>
+  ugvMap.addSavedWaypointMarker(wp.id, wp.lat, wp.lng, wp.name, () => openWaypointOptions(wp.id));
+
 const onSave = () => {
-  const wp = waypointManager.currentWaypoint.value;
   ugvMap.clearWaypointMarker();
-  waypointManager.saveWaypoint();
-  if (wp) {
-    ugvMap.addSavedWaypointMarker(wp.name, wp.lat, wp.lng);
-  }
+  const saved = waypointManager.saveWaypoint();
+  if (saved) addSavedMarker(saved);
 };
 
 const onDiscard = () => {
@@ -98,57 +126,57 @@ const onDiscard = () => {
   waypointManager.discardWaypoint();
 };
 
-const selectedWaypointIndex = ref<number | null>(null);
+const selectedWaypointId = ref<string | null>(null);
 
-const selectedWaypoint = computed(() => {
-  if (selectedWaypointIndex.value === null) return null;
-  return waypointManager.savedWaypoints.value[selectedWaypointIndex.value] ?? null;
-});
+const selectedWaypoint = computed(() =>
+  selectedWaypointId.value === null ? null : waypointManager.getWaypoint(selectedWaypointId.value),
+);
 
-const openWaypointOptions = (index: number) => {
-  selectedWaypointIndex.value = index;
+const openWaypointOptions = (id: string) => {
+  selectedWaypointId.value = id;
 };
 
 const onDriveToSaved = () => {
-  const wp = waypointManager.savedWaypoints.value[selectedWaypointIndex.value!];
+  const wp = selectedWaypoint.value;
+  if (!wp || !requireEngine()) return;
   ugvMap.driveTo(wp);
-  selectedWaypointIndex.value = null;
+  selectedWaypointId.value = null;
 };
 
 const onRename = (newName: string) => {
-  waypointManager.renameWaypoint(selectedWaypointIndex.value!, newName);
+  const id = selectedWaypointId.value;
+  if (id === null || !waypointManager.renameWaypoint(id, newName)) return;
+  ugvMap.renameSavedWaypointMarker(id, waypointManager.getWaypoint(id)!.name);
 };
 
 const onClearAll = () => {
   ugvMap.clearAllSavedWaypointMarkers();
   waypointManager.clearStorage();
+  selectedWaypointId.value = null;
 };
 
 const onDelete = () => {
-  const wp = waypointManager.savedWaypoints.value[selectedWaypointIndex.value!];
-  if (wp) ugvMap.removeSavedWaypointMarker(wp.name);
-  waypointManager.deleteWaypoint(selectedWaypointIndex.value!);
-  selectedWaypointIndex.value = null;
+  const id = selectedWaypointId.value;
+  if (id === null) return;
+  ugvMap.removeSavedWaypointMarker(id);
+  waypointManager.deleteWaypoint(id);
+  selectedWaypointId.value = null;
 };
 
 onMounted(() => {
-  if (mapContainer.value) {
-    ugvMap.initialize(mapContainer.value, initialPosition);
-    ugvMap.addLongPressListener(onMapLongPress);
-    window.addEventListener('keydown', handleKeydown);
+  if (!mapContainer.value) return;
+  ugvMap.initialize(mapContainer.value, initialPosition);
+  ugvMap.addLongPressListener(onMapLongPress);
+  window.addEventListener('keydown', handleKeydown);
+  touchQuery?.addEventListener('change', onTouchQueryChange);
 
-    // Render saved waypoints from storage on the map
-    for (const wp of waypointManager.savedWaypoints.value) {
-      if (typeof wp.lat === 'number' && typeof wp.lng === 'number') {
-        ugvMap.addSavedWaypointMarker(wp.name, wp.lat, wp.lng);
-      }
-    }
-  }
+  // Show the waypoints saved in earlier sessions.
+  waypointManager.savedWaypoints.value.forEach(addSavedMarker);
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown);
-  ugvMap.removeLongPressListener();
+  touchQuery?.removeEventListener('change', onTouchQueryChange);
   ugvMap.destroy();
 });
 </script>
@@ -158,6 +186,7 @@ onBeforeUnmount(() => {
   position: relative;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
 }
 
 .map-container {
@@ -175,7 +204,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 2000;
+  z-index: 3000;
 }
 
 .popup-content {

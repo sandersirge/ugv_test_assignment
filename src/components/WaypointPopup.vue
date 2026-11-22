@@ -1,10 +1,10 @@
 <template>
-  <div class="popup-overlay waypoint-popup">
+  <div class="popup-overlay waypoint-popup ui" data-ignore-longpress>
     <div class="popup-content">
       <p>Waypoint at ({{ waypoint.lat.toFixed(5) }}, {{ waypoint.lng.toFixed(5) }})</p>
-      <button @click="$emit('drive')">Drive</button>
-      <button @click="$emit('save')">Save</button>
-      <button @click="$emit('discard')">Discard</button>
+      <button type="button" @click="$emit('drive')">Drive</button>
+      <button type="button" @click="$emit('save')">Save</button>
+      <button type="button" @click="$emit('discard')">Discard</button>
     </div>
   </div>
 </template>

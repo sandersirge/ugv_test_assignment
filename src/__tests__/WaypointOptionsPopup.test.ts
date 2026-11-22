@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils';
 import WaypointOptionsPopup from '../components/WaypointOptionsPopup.vue';
 import type { Waypoint } from '../ts/useWPManager';
 
-const testWaypoint: Waypoint = { lat: 59.437, lng: 24.7536, name: 'Test WP' };
+const testWaypoint: Waypoint = { id: 'wp-1', lat: 59.437, lng: 24.7536, name: 'Test WP' };
 
 describe('WaypointOptionsPopup', () => {
   it('should display waypoint name', () => {
@@ -65,11 +65,8 @@ describe('WaypointOptionsPopup', () => {
       .trigger('click');
 
     const input = wrapper.find('input');
-    await input.setValue('New Name');
-    await wrapper
-      .findAll('button')
-      .find((b) => b.text() === 'Confirm')!
-      .trigger('click');
+    await input.setValue('  New Name  ');
+    await wrapper.find('form').trigger('submit');
 
     expect(wrapper.emitted('rename')).toEqual([['New Name']]);
   });
@@ -83,5 +80,24 @@ describe('WaypointOptionsPopup', () => {
 
     const input = wrapper.find('input');
     expect((input.element as HTMLInputElement).value).toBe('Test WP');
+  });
+
+  it('should not allow a blank name', async () => {
+    const wrapper = mount(WaypointOptionsPopup, { props: { waypoint: testWaypoint } });
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Rename')!
+      .trigger('click');
+    await wrapper.find('input').setValue('   ');
+    const confirm = wrapper.findAll('button').find((b) => b.text() === 'Confirm')!;
+    expect(confirm.attributes('disabled')).toBeDefined();
+    await wrapper.find('form').trigger('submit');
+    expect(wrapper.emitted('rename')).toBeUndefined();
+  });
+
+  it('should emit cancel on Escape', async () => {
+    const wrapper = mount(WaypointOptionsPopup, { props: { waypoint: testWaypoint } });
+    await wrapper.find('.popup-overlay').trigger('keydown', { key: 'Escape' });
+    expect(wrapper.emitted('cancel')).toHaveLength(1);
   });
 });

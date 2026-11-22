@@ -1,32 +1,51 @@
 <template>
-  <div class="popup-overlay waypoint-popup">
-    <div class="popup-content">
+  <div class="popup-overlay waypoint-popup ui" data-ignore-longpress @keydown.esc="$emit('cancel')">
+    <div class="popup-content" role="dialog" aria-modal="true" :aria-label="waypoint.name">
       <h4>{{ waypoint.name }}</h4>
-      <button @click="$emit('drive')">Drive</button>
-      <button @click="renaming = true">Rename</button>
-      <button @click="$emit('delete')">Delete</button>
-      <button @click="$emit('cancel')">Cancel</button>
+      <p class="coords">({{ waypoint.lat.toFixed(5) }}, {{ waypoint.lng.toFixed(5) }})</p>
+      <button type="button" @click="$emit('drive')">Drive</button>
+      <button type="button" @click="startRename">Rename</button>
+      <button type="button" @click="$emit('delete')">Delete</button>
+      <button type="button" @click="$emit('cancel')">Cancel</button>
 
-      <div v-if="renaming" class="rename-form">
-        <input v-model="renameText" placeholder="New name" @keyup.enter="onConfirmRename" />
-        <button @click="onConfirmRename">Confirm</button>
-      </div>
+      <form v-if="renaming" class="rename-form" @submit.prevent="onConfirmRename">
+        <input
+          ref="renameInput"
+          v-model="renameText"
+          placeholder="New name"
+          :maxlength="MAX_NAME_LENGTH"
+          aria-label="New name"
+        />
+        <button type="submit" :disabled="!canConfirm">Confirm</button>
+      </form>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue';
-import type { Waypoint } from '../ts/useWPManager';
+import { computed, nextTick, ref } from 'vue';
+import { MAX_NAME_LENGTH, type Waypoint } from '../ts/useWPManager';
 
 const props = defineProps<{ waypoint: Waypoint }>();
 const emit = defineEmits<{ drive: []; rename: [name: string]; delete: []; cancel: [] }>();
 
 const renaming = ref(false);
 const renameText = ref(props.waypoint.name);
+const renameInput = ref<HTMLInputElement | null>(null);
+
+const canConfirm = computed(() => renameText.value.trim() !== '');
+
+async function startRename() {
+  renameText.value = props.waypoint.name;
+  renaming.value = true;
+  await nextTick();
+  renameInput.value?.focus();
+  renameInput.value?.select();
+}
 
 const onConfirmRename = () => {
-  emit('rename', renameText.value);
+  if (!canConfirm.value) return;
+  emit('rename', renameText.value.trim());
   renaming.value = false;
 };
 </script>
@@ -46,6 +65,7 @@ const onConfirmRename = () => {
 }
 
 .popup-content {
+  max-width: calc(100vw - 32px);
   background-color: #333;
   color: #fff;
   padding: 20px 30px;
@@ -53,6 +73,13 @@ const onConfirmRename = () => {
   text-align: center;
   font-size: 18px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  overflow-wrap: anywhere;
+}
+
+.coords {
+  margin: 4px 0 10px;
+  font-size: 14px;
+  opacity: 0.8;
 }
 
 .popup-content button {
@@ -65,8 +92,13 @@ const onConfirmRename = () => {
   color: #fff;
 }
 
-.popup-content button:hover {
+.popup-content button:hover:not(:disabled) {
   background: #777;
+}
+
+.popup-content button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .rename-form {

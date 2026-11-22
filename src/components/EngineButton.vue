@@ -1,5 +1,11 @@
 <template>
-  <button class="engine-btn" data-ignore-longpress @click="$emit('toggle')">
+  <button
+    type="button"
+    class="engine-btn ui"
+    data-ignore-longpress
+    :aria-pressed="started"
+    @click="$emit('toggle')"
+  >
     <span class="icon">{{ started ? '🛑' : '✅' }}</span>
     {{ started ? 'Turn Off Engine' : 'Start Engine' }}
   </button>
